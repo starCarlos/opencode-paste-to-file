@@ -90,7 +90,7 @@ It is off by default because it changes what the model receives and costs one ex
 
 ## Compatibility
 
-- **OpenCode 2.x**, Desktop. Developed and tested on Desktop 2.4.4 on Windows. macOS and Linux should work and have not been tested.
+- **OpenCode 2.x**, Desktop. Developed and used on Desktop 2.4.4 on Windows. On macOS and Linux the automated tests pass, which covers writing the files; pasting in a real desktop window has only been tried on Windows. Nothing in the code is specific to one platform, so it should work. Please open an issue if it does not.
 - OpenCode V1 is not supported.
 - The desktop part uses OpenCode's `gui-experimental` plugin interface, and the attachment route relies on how OpenCode handles a pasted file. Both can change in a desktop update. If either does, long pastes go back to being inserted as text; nothing else breaks.
 

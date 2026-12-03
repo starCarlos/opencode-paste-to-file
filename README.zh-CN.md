@@ -90,7 +90,7 @@ pastes/
 
 ## 兼容性
 
-- **OpenCode 2.x** 桌面版。在 Windows 上的桌面版 2.4.4 开发和测试，macOS 与 Linux 理应可用，但没测过。
+- **OpenCode 2.x** 桌面版。在 Windows 上的桌面版 2.4.4 开发和使用。macOS 与 Linux 上自动测试全过，覆盖的是写文件那部分；在真实桌面窗口里粘贴只在 Windows 上试过。代码里没有只对某个平台成立的写法，理应可用，不行请提 issue。
 - 不支持 OpenCode V1。
 - 桌面部分用的是 OpenCode 的 `gui-experimental` 插件接口，附件这条路依赖 OpenCode 处理「粘贴文件」的方式，两者都可能随桌面版升级而变。变了之后长粘贴会退回成直接插入文本，不影响别的功能。
 
