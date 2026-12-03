@@ -29,8 +29,51 @@ function load() {
 
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
-function pasteEvent(text, items = []) {
+// The browser pieces the attachment route needs. Node has File; the rest are minimal fakes.
+class FakeDataTransfer {
+  constructor() {
+    const files = []
+    this.files = files
+    this.items = {
+      add: (file) => files.push(file),
+      [Symbol.iterator]: () => files.map((file) => ({ kind: "file", getAsFile: () => file }))[Symbol.iterator](),
+    }
+  }
+  getData() {
+    return ""
+  }
+}
+class FakeClipboardEvent {
+  constructor(type, init) {
+    this.type = type
+    this.clipboardData = init.clipboardData
+    this.bubbles = init.bubbles
+    this.cancelable = init.cancelable
+  }
+}
+globalThis.DataTransfer = FakeDataTransfer
+globalThis.ClipboardEvent = FakeClipboardEvent
+
+// An element a paste can land in. `takesFiles` is whether the app's own handler claims a file paste.
+function element({ editable = true, field = false, takesFiles = true } = {}) {
+  const el = {
+    nodeType: 1,
+    isContentEditable: editable,
+    received: [],
+    closest: (selector) => (field && selector.includes("textarea") ? el : null),
+    // Like the DOM: returns false when a listener called preventDefault.
+    dispatchEvent(event) {
+      el.received.push(event)
+      el.relay?.(event)
+      return !takesFiles
+    },
+  }
+  return el
+}
+
+function pasteEvent(text, { items = [], target = element() } = {}) {
   return {
+    target,
     prevented: false,
     stopped: false,
     clipboardData: { items, getData: (type) => (type === "text/plain" ? text : "") },
@@ -86,6 +129,7 @@ function windowHarness(overrides = {}) {
 }
 
 const LONG = "line of text\n".repeat(200)
+const DRAFT = { screen: undefined, session: undefined }
 
 test("a long paste in the focused composer is saved and attached", async () => {
   const h = windowHarness()
@@ -109,6 +153,7 @@ test("a long paste in the focused composer is saved and attached", async () => {
   assert.equal(h.calls.insert.length, 0)
   assert.equal(h.calls.toast.length, 1)
   assert.equal(h.calls.toast[0].variant, "success")
+  assert.equal(event.target.received.length, 0)
 })
 
 test("CRLF is normalised before saving", async () => {
@@ -122,12 +167,16 @@ test("the paste is left to the app when it should not be claimed", async () => {
   const cases = {
     "short text": [{}, pasteEvent("hello")],
     "empty clipboard": [{}, pasteEvent("")],
-    "clipboard holds a file": [{}, pasteEvent(LONG, [{ kind: "file" }])],
+    "clipboard holds a file": [{}, pasteEvent(LONG, { items: [{ kind: "file" }] })],
     "prompt not focused": [{ focused: false }, pasteEvent(LONG)],
     "shell mode or subagent": [{ quotable: false }, pasteEvent(LONG)],
-    "no session screen (home or draft)": [{ screen: undefined }, pasteEvent(LONG)],
-    "no session": [{ session: undefined }, pasteEvent(LONG)],
-    "remote server": [{ server: { builtin: false, local: false, url: "https://example.com" } }, pasteEvent(LONG)],
+    "draft, but not in an editor": [DRAFT, pasteEvent(LONG, { target: element({ editable: false }) })],
+    "draft, in a plain form field": [DRAFT, pasteEvent(LONG, { target: element({ field: true }) })],
+    "draft, no target": [DRAFT, pasteEvent(LONG, { target: null })],
+    "remote server, not in an editor": [
+      { server: { builtin: false, local: false, url: "https://example.com" } },
+      pasteEvent(LONG, { target: element({ editable: false }) }),
+    ],
   }
   for (const [name, [overrides, event]] of Object.entries(cases)) {
     const h = windowHarness(overrides)
@@ -137,7 +186,91 @@ test("the paste is left to the app when it should not be claimed", async () => {
     assert.equal(event.stopped, false, name)
     assert.equal(h.calls.save.length, 0, name)
     assert.equal(h.calls.attach.length, 0, name)
+    assert.equal(event.target?.received.length ?? 0, 0, name)
   }
+})
+
+test("in a new session that has not been sent, the text is pasted as a .txt file", async () => {
+  const h = windowHarness(DRAFT)
+  const event = pasteEvent(LONG)
+  h.paste(event)
+  await tick()
+
+  assert.equal(event.prevented, true)
+  assert.equal(event.stopped, true)
+  assert.equal(h.calls.save.length, 0)
+  assert.equal(h.calls.attach.length, 0)
+
+  assert.equal(event.target.received.length, 1)
+  const synthetic = event.target.received[0]
+  assert.equal(synthetic.type, "paste")
+  assert.equal(synthetic.bubbles, true)
+  assert.equal(synthetic.cancelable, true)
+  const items = [...synthetic.clipboardData.items]
+  assert.equal(items.length, 1)
+  assert.equal(items[0].kind, "file")
+  const file = items[0].getAsFile()
+  assert.match(file.name, /^paste-\d{8}-\d{6}\.txt$/)
+  assert.equal(file.type, "text/plain")
+  assert.equal(await file.text(), LONG)
+
+  assert.equal(h.calls.toast.length, 1)
+  assert.equal(h.calls.toast[0].variant, "success")
+  assert.ok(h.calls.toast[0].title.includes(file.name))
+})
+
+test("a paste on a text node inside the editor uses its parent element", async () => {
+  const h = windowHarness(DRAFT)
+  const parent = element()
+  const event = pasteEvent(LONG, { target: { nodeType: 3, parentElement: parent } })
+  h.paste(event)
+  await tick()
+  assert.equal(event.prevented, true)
+  assert.equal(parent.received.length, 1)
+})
+
+test("if the app does not take the file, the original paste goes through untouched", async () => {
+  const h = windowHarness(DRAFT)
+  const event = pasteEvent(LONG, { target: element({ takesFiles: false }) })
+  h.paste(event)
+  await tick()
+  assert.equal(event.target.received.length, 1)
+  assert.equal(event.prevented, false)
+  assert.equal(event.stopped, false)
+  assert.equal(h.calls.toast.length, 0)
+})
+
+test("the plugin ignores its own synthetic paste", async () => {
+  const h = windowHarness(DRAFT)
+  const target = element()
+  // The synthetic event reaches the window's capture listener first, like a real one.
+  target.relay = (synthetic) => h.paste({ ...pasteEvent(LONG, { target }), clipboardData: synthetic.clipboardData })
+  const event = pasteEvent(LONG, { target })
+  h.paste(event)
+  await tick()
+  assert.equal(target.received.length, 1)
+  assert.equal(event.prevented, true)
+})
+
+test("a session on a remote server gets an attachment instead of a project file", async () => {
+  const h = windowHarness({ server: { builtin: false, local: false, url: "https://example.com" } })
+  const event = pasteEvent(LONG)
+  h.paste(event)
+  await tick()
+  assert.equal(event.prevented, true)
+  assert.equal(h.calls.save.length, 0)
+  assert.equal(event.target.received.length, 1)
+})
+
+test("mode: attachment never writes a project file", async () => {
+  const h = windowHarness({ options: { mode: "attachment" } })
+  const event = pasteEvent(LONG)
+  h.paste(event)
+  await tick()
+  assert.equal(event.prevented, true)
+  assert.equal(h.calls.save.length, 0)
+  assert.equal(h.calls.attach.length, 0)
+  assert.equal(event.target.received.length, 1)
 })
 
 test("a loopback server counts as local", async () => {
@@ -147,6 +280,7 @@ test("a loopback server counts as local", async () => {
   await tick()
   assert.equal(event.prevented, true)
   assert.equal(h.calls.attach.length, 1)
+  assert.equal(event.target.received.length, 0)
 })
 
 test("when saving fails the text is inserted, never dropped", async () => {

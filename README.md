@@ -12,12 +12,15 @@ When you paste plain text that is longer than the threshold (2000 characters or 
 2. that file is attached to the prompt as a chip;
 3. nothing is inserted into the text box.
 
-Short pastes, images and files behave exactly as before. If the file cannot be written, the text is inserted as a normal paste would insert it, so a paste is never lost.
+That is what happens in an open session on your own machine. Where the plugin cannot know the project folder — a **new session you have not sent yet**, or a session on a remote server — the text is instead wrapped in a `paste-YYYYMMDD-HHmmss.txt` file and handed to OpenCode as a pasted file, which OpenCode stores and attaches itself. Either way the composer stays empty.
+
+Short pastes, images and files behave exactly as before. A paste is never lost: if the file cannot be written the text is inserted as a normal paste would insert it, and if OpenCode does not take the file the original paste goes through unchanged.
 
 ## Status
 
 - Requires **OpenCode 2.x**. Developed and tested on OpenCode Desktop **2.4.4 on Windows**. macOS and Linux should work but have not been tested.
 - The desktop half uses OpenCode's `gui-experimental` plugin interface. The name says it: a desktop update may change it. If the plugin stops working, pastes fall back to the app's normal behaviour.
+- The attachment route depends on how OpenCode 2.4.4 handles a pasted file. If a later version stops accepting it, long pastes in new sessions simply go back to being inserted as text.
 - V1 of OpenCode is not supported.
 
 ## Install
@@ -68,6 +71,7 @@ Pass options with the object form of a plugin entry:
 | `dir` | `"pastes"` | Folder for the saved files, relative to the session's project directory. Absolute paths and `..` are ignored. |
 | `previewChars` | `200` | Length of the preview shown on the attachment chip. |
 | `toast` | `true` | Show a short confirmation after a paste is saved. Errors are always shown. |
+| `mode` | `"project"` | `"project"` saves into the project folder whenever it can and falls back to an OpenCode attachment. `"attachment"` always lets OpenCode store the file and never writes into the project. |
 | `rewriteOnSend` | `false` | See below. |
 
 ### `rewriteOnSend` (optional server half)
@@ -78,8 +82,7 @@ This changes what the model receives and costs one extra tool call, so it is off
 
 ## Limitations
 
-- **The first message of a new session.** According to the plugin interface, the composer is not exposed before a session exists, so a long paste there is expected to be inserted as text (not tested). Turn on `rewriteOnSend` if you want those archived on send.
-- **Local servers only.** The file is written by the desktop app, so the plugin leaves the paste alone when the session runs on a remote server.
+- **New sessions and remote servers get an attachment, not a project file.** The plugin interface exposes neither the composer nor the project folder before a session exists, and the desktop app cannot write to a remote machine. In those cases the file lives wherever OpenCode keeps pasted files, not under `pastes/`.
 - **Shell mode and subagent sessions** are left alone.
 - **Desktop only.** The web app has no main process to write files. The TUI is covered only by `rewriteOnSend`.
 - Saved files are never cleaned up. Delete them when you no longer need them.
@@ -87,6 +90,8 @@ This changes what the model receives and costs one extra tool call, so it is off
 ## How it works
 
 `gui-experimental.cjs` runs in two places. In each desktop window it registers a capture-phase `paste` listener, so it sees the event before the composer does; it claims the event only after every check passes. The window cannot touch the disk, so it sends the text over the plugin's IPC channel to the main-process half, which writes the file with the `wx` flag (it never overwrites) and returns the path. The window then calls `composer.attach({ type: "file", path })`.
+
+The attachment route needs none of that. It builds a `File` from the text, puts it in a `DataTransfer`, and dispatches a synthetic `paste` event on the element the real paste landed in. OpenCode's own paste handler treats it like any pasted file. The original event is cancelled only if that synthetic event was cancelled, which is how the plugin knows the app took the file.
 
 The file is plain hand-written CommonJS with no build step, which is what lets the plugin install straight from Git.
 
@@ -120,7 +125,9 @@ Remove the entry from `plugins`. Files already saved under `pastes/` stay where 
 2. 这个文件作为附件挂到输入框；
 3. 输入框里不插入任何内容。
 
-短文本、图片、文件的粘贴行为不变。写文件失败时会按原样把文本插进输入框，不会丢粘贴内容。
+以上是本机已打开的会话里的行为。插件拿不到项目目录的场合——**还没发出第一条消息的新会话**、跑在远端服务器上的会话——改为把文本包成一个 `paste-YYYYMMDD-HHmmss.txt` 文件，当作「粘贴了一个文件」交还给 OpenCode，由它自己保存并挂成附件。两种情况下输入框都是空的。
+
+短文本、图片、文件的粘贴行为不变。粘贴内容不会丢：写文件失败时按原样把文本插进输入框；OpenCode 没收下那个文件时，原本的粘贴照常进行。
 
 ### 现状
 
@@ -159,6 +166,7 @@ pastes/
 | `dir` | `"pastes"` | 存放目录，相对会话的项目目录；绝对路径和 `..` 会被忽略 |
 | `previewChars` | `200` | 附件上显示的预览长度 |
 | `toast` | `true` | 存好后弹一条提示；出错的提示始终显示 |
+| `mode` | `"project"` | `"project"`：能存进项目目录就存，不能时退回 OpenCode 自带的附件；`"attachment"`：一律交给 OpenCode 保存，不往项目里写 |
 | `rewriteOnSend` | `false` | 见下 |
 
 写法见上面英文部分的 Options 一节。想更早触发，把 `maxChars` 调小即可，例如 `600`。
@@ -167,8 +175,7 @@ pastes/
 
 ### 限制
 
-- **新会话的第一条消息**：按接口文档，会话还没建出来时拿不到输入框，长粘贴预计会按原样插入（未实测）。想让这种情况也存档，打开 `rewriteOnSend`。
-- **只支持本机服务**：文件由桌面应用写入，会话跑在远端服务器时不接管。
+- **新会话和远端服务器得到的是附件，不是项目文件**：会话建出来之前，插件接口既不给输入框也不给项目目录；桌面应用也写不了远端机器。这两种情况文件存在 OpenCode 自己放粘贴文件的地方，不在 `pastes/` 下。
 - **命令模式和子代理会话**不接管。
 - **只支持桌面版**：网页版没有能写文件的主进程，终端版只能靠 `rewriteOnSend`。
 - 存下的文件不会自动清理。

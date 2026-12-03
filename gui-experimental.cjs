@@ -2,20 +2,28 @@
 /**
  * opencode-paste-to-file — desktop half.
  *
- * Turns a long paste in the OpenCode Desktop composer into a file attachment:
- *   1. a capture-phase `paste` listener in the window claims long plain-text pastes
- *      before the composer inserts them;
- *   2. the main process writes the full text to `<project>/<dir>/YYYYMMDD-HHmmss.txt`;
- *   3. the window attaches that file to the prompt with `composer.attach`.
+ * Turns a long paste in the OpenCode Desktop composer into a file attachment. A capture-phase
+ * `paste` listener in the window claims long plain-text pastes before the composer inserts
+ * them, then takes one of two routes:
  *
- * The paste is left to the app untouched when it is short, when the clipboard holds
- * files or images, when the prompt is not focused, in shell mode, in a subagent
- * session, on a remote server, and in a session that has not been created yet.
- * If saving fails, the text is inserted as a normal paste would: nothing is dropped.
+ *   project file   In an open session on a local server: the main process writes the text to
+ *                  `<project>/<dir>/YYYYMMDD-HHmmss.txt` and the window attaches that file
+ *                  with `composer.attach`.
  *
- * This file is hand-written CommonJS on purpose: OpenCode loads `./gui-experimental`
- * as one prebuilt CommonJS file, and keeping it build-free lets the plugin install
- * straight from Git. It must stay self-contained (no local `require`).
+ *   attachment     Everywhere the plugin interface gives no composer or no local directory
+ *                  (a new session that has not been sent yet, Home, a remote server), and
+ *                  always with `mode: "attachment"`: the text is wrapped in a `.txt` File and
+ *                  handed back to the app as a file paste. The app stores it the way it
+ *                  stores any pasted file and attaches it.
+ *
+ * The paste is left to the app untouched when it is short, when the clipboard already holds
+ * files or images, in shell mode, in a subagent session, and outside the prompt editor.
+ * Nothing is ever dropped: if the app does not take the file, the original paste goes through
+ * unchanged, and if saving fails the text is inserted as a normal paste would insert it.
+ *
+ * This file is hand-written CommonJS on purpose: OpenCode loads `./gui-experimental` as one
+ * prebuilt CommonJS file, and keeping it build-free lets the plugin install straight from Git.
+ * It must stay self-contained (no local `require`).
  */
 const { Plugin, Ipc } = require("@opencode/plugin/gui")
 const { Schema } = require("effect")
@@ -27,6 +35,7 @@ const DEFAULTS = Object.freeze({
   previewChars: 200,
   dir: "pastes",
   toast: true,
+  mode: "project",
 })
 
 function positiveInt(value, fallback) {
@@ -54,6 +63,7 @@ function readOptions(raw) {
     previewChars: positiveInt(o.previewChars, DEFAULTS.previewChars),
     dir: safeDir(o.dir, DEFAULTS.dir),
     toast: typeof o.toast === "boolean" ? o.toast : DEFAULTS.toast,
+    mode: o.mode === "attachment" ? "attachment" : DEFAULTS.mode,
   }
 }
 
@@ -94,15 +104,26 @@ function isLocalServer(server) {
   }
 }
 
+// The element a paste landed in, when it is a rich-text editor and not a plain form field.
+function editableTarget(event) {
+  const node = event.target
+  const element = node && node.nodeType === 1 ? node : node && node.parentElement
+  if (!element || typeof element.dispatchEvent !== "function") return undefined
+  if (typeof element.closest === "function" && element.closest("input, textarea")) return undefined
+  return element.isContentEditable ? element : undefined
+}
+
 const en = {
   "saved.title": "Long paste saved to {{path}}",
   "saved.description": "{{chars}} characters / {{lines}} lines, attached to the prompt",
+  "attached.title": "Long paste attached as {{name}}",
   "failed.title": "Could not save the long paste; inserted it as text",
 }
 
 const zh = {
   "saved.title": "长粘贴已存为 {{path}}",
   "saved.description": "{{chars}} 字 / {{lines}} 行，已作为附件挂到输入框",
+  "attached.title": "长粘贴已作为附件 {{name}} 挂上",
   "failed.title": "长粘贴存档失败，已按原文插入",
 }
 
@@ -149,39 +170,94 @@ module.exports.default = Plugin.define({
 
     const options = readOptions(ctx.options)
     const main = ctx.main(saveIpc(ctx.id))
+    // True while our own synthetic file paste travels through the listeners.
+    let dispatching = false
+
+    // Decides what to do with a long paste. Returns undefined to leave it to the app.
+    const plan = (event) => {
+      const screen = ctx.screen.current()
+      const session = ctx.sessions.current()
+      const element = editableTarget(event)
+
+      if (screen && session) {
+        if (!screen.composer.focused()) return undefined
+        // False in shell mode and in a subagent's session, which has no composer.
+        if (!screen.composer.quotable()) return undefined
+        if (options.mode === "project" && session.directory && isLocalServer(session.server))
+          return { route: "project", composer: screen.composer, directory: session.directory }
+        return element ? { route: "attachment", element } : undefined
+      }
+
+      // No session screen: a new session that has not been sent yet, or Home. The plugin
+      // interface exposes neither a composer nor a directory there, so the only way in is
+      // the app's own handling of a pasted file.
+      return element ? { route: "attachment", element } : undefined
+    }
+
+    // Wraps the text in a .txt File and pastes that instead. Returns the file's name, or
+    // undefined, having changed nothing, when the app did not take it.
+    const pasteAsFile = (element, text) => {
+      if (typeof File !== "function" || typeof DataTransfer !== "function" || typeof ClipboardEvent !== "function")
+        return undefined
+      const name = `paste-${stamp(new Date())}.txt`
+      const data = new DataTransfer()
+      data.items.add(new File([text], name, { type: "text/plain" }))
+      const synthetic = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
+
+      dispatching = true
+      try {
+        // dispatchEvent returns false when a listener called preventDefault: the app took the file.
+        return element.dispatchEvent(synthetic) ? undefined : name
+      } finally {
+        dispatching = false
+      }
+    }
 
     const onPaste = (event) => {
+      if (dispatching) return
+
       let text = ""
-      let screen
-      let session
+      let action
       try {
         const clipboard = event.clipboardData
         if (!clipboard) return
         if (Array.from(clipboard.items ?? []).some((item) => item.kind === "file")) return
         text = (clipboard.getData("text/plain") ?? "").replace(/\r\n?/g, "\n")
         if (!text || !isLarge(text, options)) return
-
-        screen = ctx.screen.current()
-        session = ctx.sessions.current()
-        if (!screen || !session || !session.directory) return
-        if (!screen.composer.focused()) return
-        if (!screen.composer.quotable()) return
-        if (!isLocalServer(session.server)) return
+        action = plan(event)
+        if (!action) return
       } catch (err) {
         console.error("[paste-to-file] check failed, leaving the paste to the app:", err)
         return
       }
 
-      // Only now is the paste ours. Every check above hands it back to the app instead.
+      if (action.route === "attachment") {
+        let name
+        try {
+          name = pasteAsFile(action.element, text)
+        } catch (err) {
+          console.error("[paste-to-file] could not paste as a file, leaving the paste to the app:", err)
+          return
+        }
+        // Not taken: the original paste has not been touched and goes through as usual.
+        if (!name) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        if (options.toast)
+          ctx.toast.show({ title: ctx.t("attached.title", { name }), variant: "success", duration: 3000 })
+        return
+      }
+
+      // Project file. Only now is the paste ours; every check above hands it back to the app.
       event.preventDefault()
       event.stopImmediatePropagation()
 
-      const composer = screen.composer
+      const composer = action.composer
       const lines = text.split("\n").length
       const preview = text.length > options.previewChars ? `${text.slice(0, options.previewChars)}…` : text
 
       main
-        .save({ directory: session.directory, text })
+        .save({ directory: action.directory, text })
         .then((saved) => {
           composer.attach({ type: "file", path: saved.path, preview })
           if (!options.toast) return

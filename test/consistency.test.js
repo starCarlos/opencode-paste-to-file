@@ -41,6 +41,9 @@ test("options are read the same way", () => {
     { dir: "C:\\temp" },
     { dir: "/abs" },
     { dir: "   " },
+    { mode: "attachment" },
+    { mode: "project" },
+    { mode: "something else" },
   ]
   for (const sample of samples) {
     const fromCore = core.readOptions(sample)

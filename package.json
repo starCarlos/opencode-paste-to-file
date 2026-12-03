@@ -1,6 +1,6 @@
 {
   "name": "opencode-paste-to-file",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode plugin: a long paste in the desktop composer becomes a file attachment instead of filling the prompt.",
   "type": "module",
   "license": "MIT",

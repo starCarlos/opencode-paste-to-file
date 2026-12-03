@@ -12,6 +12,7 @@ export const DEFAULTS = Object.freeze({
   previewChars: 200,
   dir: "pastes",
   toast: true,
+  mode: "project",
   rewriteOnSend: false,
 })
 
@@ -41,6 +42,7 @@ export function readOptions(raw) {
     previewChars: positiveInt(o.previewChars, DEFAULTS.previewChars),
     dir: safeDir(o.dir, DEFAULTS.dir),
     toast: typeof o.toast === "boolean" ? o.toast : DEFAULTS.toast,
+    mode: o.mode === "attachment" ? "attachment" : DEFAULTS.mode,
     rewriteOnSend: o.rewriteOnSend === true,
   }
 }
