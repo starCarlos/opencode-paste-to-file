@@ -1,0 +1,47 @@
+{
+  "name": "opencode-paste-to-file",
+  "version": "0.1.0",
+  "description": "OpenCode plugin: a long paste in the desktop composer becomes a file attachment instead of filling the prompt.",
+  "type": "module",
+  "license": "MIT",
+  "author": "starCarlos",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/starCarlos/opencode-paste-to-file.git"
+  },
+  "homepage": "https://github.com/starCarlos/opencode-paste-to-file#readme",
+  "bugs": {
+    "url": "https://github.com/starCarlos/opencode-paste-to-file/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "paste",
+    "clipboard",
+    "attachment"
+  ],
+  "exports": {
+    ".": "./src/index.js",
+    "./gui-experimental": "./gui-experimental.cjs"
+  },
+  "files": [
+    "src",
+    "gui-experimental.cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": ">=2.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
