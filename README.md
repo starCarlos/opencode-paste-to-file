@@ -2,6 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+[![test](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml/badge.svg)](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Paste a long block of text into [OpenCode](https://opencode.ai) Desktop and it becomes a **file attachment** instead of flooding the prompt box.

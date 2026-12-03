@@ -2,6 +2,7 @@
 
 [English](README.md) | **简体中文**
 
+[![test](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml/badge.svg)](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 在 [OpenCode](https://opencode.ai) 桌面版里粘贴长文本时，把它变成**文件附件**，不再塞满输入框。
