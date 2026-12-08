@@ -5,24 +5,30 @@
 [![test](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml/badge.svg)](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Paste a long block of text into [OpenCode](https://opencode.ai) Desktop and it becomes a **file attachment** instead of flooding the prompt box.
+**Long pastes become file attachments in [OpenCode](https://opencode.ai) Desktop**, the way they do in Claude. Paste a log, a stack trace or a spec, and the prompt box stays empty for the one sentence that says what you want done.
 
-![A long paste in a new session shows up as a .txt attachment; the prompt box stays empty](docs/new-session.png)
+![The prompt box after a long paste: a .txt attachment chip, and no text](docs/composer.png)
+
+```sh
+opencode plugin add github:starCarlos/opencode-paste-to-file#main
+```
+
+OpenCode 2.x Desktop · installs straight from Git, no build step · a paste is never lost · MIT
 
 ## Why
 
 Logs, stack traces, meeting notes, a spec someone sent you: paste any of them into OpenCode Desktop and the whole thing lands in the prompt box. You then have to scroll past hundreds of lines to write the one sentence that says what you want done.
 
-Other assistants turn a long paste into an attachment. OpenCode does not, and there is an [open request](https://github.com/anomalyco/opencode/issues/40312) for it. This plugin adds it today.
+OpenCode does not turn a long paste into an attachment. There is a [request](https://github.com/anomalyco/opencode/issues/40312) for it, still open as of December 2026. This plugin adds it today.
 
-## What you get
+## What happens to a paste
 
-Paste plain text over the threshold (2000 characters or 40 lines by default) and the prompt box stays empty. What happens to the text depends on where you pasted it:
+Paste plain text over the threshold (2000 characters or 40 lines by default) and the prompt box stays empty. Where the text goes depends on where you pasted it:
 
 | Where you paste | What you see | Where the text is kept |
 | --- | --- | --- |
 | A session that is already open, on your own machine | A file chip for `pastes/20261202-212522.txt` | In your project, under `pastes/` |
-| A new session you have not sent yet | A `paste-20261202-220515.txt` attachment (the screenshot above) | Wherever OpenCode keeps pasted files |
+| A new session you have not sent yet | A `paste-20261202-220515.txt` attachment ([full window](docs/new-session.png)) | Wherever OpenCode keeps pasted files |
 | A session on a remote server | A `paste-….txt` attachment | Wherever OpenCode keeps pasted files |
 
 Everything else is untouched: short pastes, images, files, shell mode, and text fields that are not the prompt.
@@ -31,18 +37,18 @@ Everything else is untouched: short pastes, images, files, shell mode, and text 
 
 ## Install
 
-Add the plugin to the `plugins` array in `~/.config/opencode/opencode.json`:
+Run:
+
+```sh
+opencode plugin add github:starCarlos/opencode-paste-to-file#main
+```
+
+or add the plugin to the `plugins` array in `~/.config/opencode/opencode.json` yourself:
 
 ```jsonc
 {
   "plugins": ["github:starCarlos/opencode-paste-to-file#main"]
 }
-```
-
-or run:
-
-```sh
-opencode plugin add github:starCarlos/opencode-paste-to-file#main
 ```
 
 `#main` makes the plugin follow this repository, so `opencode plugin update` picks up new versions. Leave it off to stay on the commit you installed.
@@ -118,6 +124,10 @@ npm test
 ```
 
 The tests run the desktop half the way OpenCode loads it (one CommonJS string and a host-provided `require`) against a fake window, and the main-process and server halves against a real temporary directory. They do not start OpenCode.
+
+## Something not working?
+
+Open an [issue](https://github.com/starCarlos/opencode-paste-to-file/issues) with your OpenCode Desktop version, your operating system, and where you pasted (open session, new session, or remote server). Reports from macOS and Linux are especially useful, since real-window pasting has only been tried on Windows.
 
 ## Uninstall
 

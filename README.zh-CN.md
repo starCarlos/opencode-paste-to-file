@@ -5,24 +5,30 @@
 [![test](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml/badge.svg)](https://github.com/starCarlos/opencode-paste-to-file/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-在 [OpenCode](https://opencode.ai) 桌面版里粘贴长文本时，把它变成**文件附件**，不再塞满输入框。
+**在 [OpenCode](https://opencode.ai) 桌面版里粘贴长文本，自动变成文件附件**，和 Claude 的做法一样。日志、报错堆栈、需求文档粘进去，输入框还是空的，留给那句「帮我看看这个」。
 
-![新会话里的长粘贴变成了一个 txt 附件，输入框保持为空](docs/new-session.png)
+![长粘贴之后的输入框：只有一个 txt 附件标签，没有正文](docs/composer.png)
+
+```sh
+opencode plugin add github:starCarlos/opencode-paste-to-file#main
+```
+
+OpenCode 2.x 桌面版 · 直接从 Git 安装，没有构建步骤 · 粘贴内容不会丢 · MIT
 
 ## 为什么要做
 
 日志、报错堆栈、会议记录、别人发来的需求文档，随便粘一份进 OpenCode 桌面版，全文都会进输入框。接下来想写一句「帮我看看这个」，得先翻过几百行。
 
-别的助手会把长粘贴变成附件，OpenCode 没有，官方仓库里有一条[还没实现的需求](https://github.com/anomalyco/opencode/issues/40312)。这个插件现在就把它补上。
+OpenCode 不会把长粘贴变成附件。官方仓库里有一条[需求](https://github.com/anomalyco/opencode/issues/40312)，到 2026 年 12 月还没实现。这个插件现在就把它补上。
 
-## 效果
+## 粘贴之后会怎样
 
 粘贴的纯文本超过阈值（默认 2000 字符或 40 行）时，输入框保持为空。文本去了哪里，取决于你粘在什么地方：
 
 | 粘贴的位置 | 你看到的 | 文本存在哪 |
 | --- | --- | --- |
 | 本机上已经打开的会话 | 一个指向 `pastes/20261202-212522.txt` 的文件标签 | 项目里的 `pastes/` 目录 |
-| 还没发出第一条消息的新会话 | 一个 `paste-20261202-220515.txt` 附件（上面的截图） | OpenCode 自己存放粘贴文件的地方 |
+| 还没发出第一条消息的新会话 | 一个 `paste-20261202-220515.txt` 附件（[整窗截图](docs/new-session.png)） | OpenCode 自己存放粘贴文件的地方 |
 | 跑在远端服务器上的会话 | 一个 `paste-….txt` 附件 | OpenCode 自己存放粘贴文件的地方 |
 
 其余情况都不受影响：短文本、图片、文件、命令模式，以及输入框以外的文本框。
@@ -31,18 +37,18 @@
 
 ## 安装
 
-在 `~/.config/opencode/opencode.json` 的 `plugins` 数组里加一项：
+用命令行：
+
+```sh
+opencode plugin add github:starCarlos/opencode-paste-to-file#main
+```
+
+或者自己在 `~/.config/opencode/opencode.json` 的 `plugins` 数组里加一项：
 
 ```jsonc
 {
   "plugins": ["github:starCarlos/opencode-paste-to-file#main"]
 }
-```
-
-或者用命令行：
-
-```sh
-opencode plugin add github:starCarlos/opencode-paste-to-file#main
 ```
 
 带上 `#main` 表示跟随本仓库，之后 `opencode plugin update` 能拿到新版本；不带则停在安装时的那次提交。
@@ -118,6 +124,10 @@ npm test
 ```
 
 测试按 OpenCode 加载它的方式运行桌面那一半（一段 CommonJS 字符串，加上宿主提供的 `require`），对着一个假窗口跑；主进程和服务端那两半对着真实的临时目录跑。测试不会启动 OpenCode。
+
+## 不好用怎么办
+
+到 [Issues](https://github.com/starCarlos/opencode-paste-to-file/issues) 提一条，写上 OpenCode 桌面版的版本、操作系统，以及粘贴的位置（已打开的会话、新会话、远端服务器）。macOS 和 Linux 上的反馈尤其有用，真实窗口里的粘贴目前只在 Windows 上试过。
 
 ## 卸载
 
