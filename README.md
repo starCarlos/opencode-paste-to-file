@@ -7,7 +7,9 @@
 
 **Long pastes become file attachments in [OpenCode](https://opencode.ai) Desktop**, the way they do in Claude. Paste a log, a stack trace or a spec, and the prompt box stays empty for the one sentence that says what you want done.
 
-![The prompt box after a long paste: a .txt attachment chip, and no text](docs/composer.png)
+![Before: a long paste fills the prompt box. After: the prompt box holds one .txt attachment and no text](docs/before-after.png)
+
+<sub>Both shots are real pastes in OpenCode Desktop 2.4.6 on macOS. The log is made up.</sub>
 
 ```sh
 opencode plugin add github:starCarlos/opencode-paste-to-file#main
@@ -96,7 +98,7 @@ It is off by default because it changes what the model receives and costs one ex
 
 ## Compatibility
 
-- **OpenCode 2.x**, Desktop. Developed and used on Desktop 2.4.4 on Windows. On macOS and Linux the automated tests pass, which covers writing the files; pasting in a real desktop window has only been tried on Windows. Nothing in the code is specific to one platform, so it should work. Please open an issue if it does not.
+- **OpenCode 2.x**, Desktop. Developed and used on Desktop 2.4.4 on Windows. On macOS, pasting in a real window was tried on Desktop 2.4.6 in a new session (the screenshot above); pasting into an already-open session has only been tried on Windows. On Linux only the automated tests have run, which covers writing the files. Nothing in the code is specific to one platform, so it should work. Please open an issue if it does not.
 - OpenCode V1 is not supported.
 - The desktop part uses OpenCode's `gui-experimental` plugin interface, and the attachment route relies on how OpenCode handles a pasted file. Both can change in a desktop update. If either does, long pastes go back to being inserted as text; nothing else breaks.
 
@@ -127,7 +129,7 @@ The tests run the desktop half the way OpenCode loads it (one CommonJS string an
 
 ## Something not working?
 
-Open an [issue](https://github.com/starCarlos/opencode-paste-to-file/issues) with your OpenCode Desktop version, your operating system, and where you pasted (open session, new session, or remote server). Reports from macOS and Linux are especially useful, since real-window pasting has only been tried on Windows.
+Open an [issue](https://github.com/starCarlos/opencode-paste-to-file/issues) with your OpenCode Desktop version, your operating system, and where you pasted (open session, new session, or remote server). Reports from Linux are especially useful, since real-window pasting has only been tried on Windows and macOS.
 
 ## Uninstall
 

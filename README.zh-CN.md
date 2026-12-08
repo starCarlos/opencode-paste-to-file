@@ -7,7 +7,9 @@
 
 **在 [OpenCode](https://opencode.ai) 桌面版里粘贴长文本，自动变成文件附件**，和 Claude 的做法一样。日志、报错堆栈、需求文档粘进去，输入框还是空的，留给那句「帮我看看这个」。
 
-![长粘贴之后的输入框：只有一个 txt 附件标签，没有正文](docs/composer.png)
+![粘贴前：长文本塞满输入框。粘贴后：输入框里只有一个 txt 附件，没有正文](docs/before-after.png)
+
+<sub>两张都是在 macOS 的 OpenCode 桌面版 2.4.6 里实际粘贴截的，日志内容是编的。</sub>
 
 ```sh
 opencode plugin add github:starCarlos/opencode-paste-to-file#main
@@ -96,7 +98,7 @@ pastes/
 
 ## 兼容性
 
-- **OpenCode 2.x** 桌面版。在 Windows 上的桌面版 2.4.4 开发和使用。macOS 与 Linux 上自动测试全过，覆盖的是写文件那部分；在真实桌面窗口里粘贴只在 Windows 上试过。代码里没有只对某个平台成立的写法，理应可用，不行请提 issue。
+- **OpenCode 2.x** 桌面版。在 Windows 上的桌面版 2.4.4 开发和使用。macOS 上在桌面版 2.4.6 的新会话里实际粘贴过（就是上面的截图）；往已打开的会话里粘贴只在 Windows 上试过。Linux 上只跑过自动测试，覆盖的是写文件那部分。代码里没有只对某个平台成立的写法，理应可用，不行请提 issue。
 - 不支持 OpenCode V1。
 - 桌面部分用的是 OpenCode 的 `gui-experimental` 插件接口，附件这条路依赖 OpenCode 处理「粘贴文件」的方式，两者都可能随桌面版升级而变。变了之后长粘贴会退回成直接插入文本，不影响别的功能。
 
@@ -127,7 +129,7 @@ npm test
 
 ## 不好用怎么办
 
-到 [Issues](https://github.com/starCarlos/opencode-paste-to-file/issues) 提一条，写上 OpenCode 桌面版的版本、操作系统，以及粘贴的位置（已打开的会话、新会话、远端服务器）。macOS 和 Linux 上的反馈尤其有用，真实窗口里的粘贴目前只在 Windows 上试过。
+到 [Issues](https://github.com/starCarlos/opencode-paste-to-file/issues) 提一条，写上 OpenCode 桌面版的版本、操作系统，以及粘贴的位置（已打开的会话、新会话、远端服务器）。Linux 上的反馈尤其有用，真实窗口里的粘贴目前只在 Windows 和 macOS 上试过。
 
 ## 卸载
 
