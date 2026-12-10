@@ -131,7 +131,7 @@ function windowHarness(overrides = {}) {
 const LONG = "line of text\n".repeat(200)
 const DRAFT = { screen: undefined, session: undefined }
 
-test("a long paste in the focused composer is saved and attached", async () => {
+test("a long paste in the focused composer is saved and pasted back as that file", async () => {
   const h = windowHarness()
   assert.equal(h.listeners.length, 1)
   assert.equal(h.listeners[0].type, "paste")
@@ -146,14 +146,51 @@ test("a long paste in the focused composer is saved and attached", async () => {
   assert.equal(h.calls.save.length, 1)
   assert.deepEqual(h.calls.save[0].input, { directory: "C:\\work\\project", text: LONG })
   assert.equal(h.calls.save[0].token.id, "opencode-paste-to-file")
+  // No path tag: the app is handed the saved text as a file, which is what the log draws.
+  assert.equal(h.calls.attach.length, 0)
+  assert.equal(h.calls.insert.length, 0)
+
+  assert.equal(event.target.received.length, 1)
+  const synthetic = event.target.received[0]
+  assert.equal(synthetic.type, "paste")
+  const file = [...synthetic.clipboardData.items][0].getAsFile()
+  // Named after the file the project keeps, so the card matches pastes/x.txt.
+  assert.equal(file.name, "x.txt")
+  assert.equal(file.type, "text/plain")
+  assert.equal(await file.text(), LONG)
+
+  assert.equal(h.calls.toast.length, 1)
+  assert.equal(h.calls.toast[0].variant, "success")
+  assert.equal(h.calls.toast[0].title.includes("pastes/x.txt"), true)
+})
+
+test("if the app does not take the saved file, the path is attached instead", async () => {
+  const h = windowHarness()
+  const event = pasteEvent(LONG, { target: element({ takesFiles: false }) })
+  h.paste(event)
+  await tick()
+
+  assert.equal(event.prevented, true)
+  assert.equal(event.target.received.length, 1)
   assert.equal(h.calls.attach.length, 1)
   assert.equal(h.calls.attach[0].type, "file")
   assert.equal(h.calls.attach[0].path, "pastes/x.txt")
   assert.equal(h.calls.attach[0].preview.length, 201)
   assert.equal(h.calls.insert.length, 0)
-  assert.equal(h.calls.toast.length, 1)
   assert.equal(h.calls.toast[0].variant, "success")
+})
+
+test("a project paste with no editor to paste into still attaches the path", async () => {
+  const h = windowHarness()
+  const event = pasteEvent(LONG, { target: element({ editable: false }) })
+  h.paste(event)
+  await tick()
+
+  assert.equal(event.prevented, true)
   assert.equal(event.target.received.length, 0)
+  assert.equal(h.calls.attach.length, 1)
+  assert.equal(h.calls.attach[0].path, "pastes/x.txt")
+  assert.equal(h.calls.insert.length, 0)
 })
 
 test("CRLF is normalised before saving", async () => {
@@ -279,8 +316,8 @@ test("a loopback server counts as local", async () => {
   h.paste(event)
   await tick()
   assert.equal(event.prevented, true)
-  assert.equal(h.calls.attach.length, 1)
-  assert.equal(event.target.received.length, 0)
+  assert.equal(h.calls.save.length, 1)
+  assert.equal(event.target.received.length, 1)
 })
 
 test("when saving fails the text is inserted, never dropped", async () => {
@@ -306,7 +343,8 @@ test("options change the threshold and silence the toast", async () => {
   h.paste(event)
   await tick()
   assert.equal(event.prevented, true)
-  assert.equal(h.calls.attach.length, 1)
+  assert.equal(h.calls.save.length, 1)
+  assert.equal(event.target.received.length, 1)
   assert.equal(h.calls.toast.length, 0)
 })
 

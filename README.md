@@ -29,13 +29,13 @@ Paste plain text over the threshold (2000 characters or 40 lines by default) and
 
 | Where you paste | What you see | Where the text is kept |
 | --- | --- | --- |
-| A session that is already open, on your own machine | A file chip for `pastes/20261202-212522.txt` | In your project, under `pastes/` |
+| A session that is already open, on your own machine | A file attachment named after `pastes/20261202-212522.txt`, also shown in the conversation once sent | In your project, under `pastes/` |
 | A new session you have not sent yet | A `paste-20261202-220515.txt` attachment ([full window](docs/new-session.png)) | Wherever OpenCode keeps pasted files |
 | A session on a remote server | A `paste-….txt` attachment | Wherever OpenCode keeps pasted files |
 
 Everything else is untouched: short pastes, images, files, shell mode, and text fields that are not the prompt.
 
-**A paste is never lost.** If the file cannot be written, the text is inserted the way a normal paste would insert it. If OpenCode does not accept the attachment, the original paste simply goes through.
+**A paste is never lost.** If the file cannot be written, the text is inserted the way a normal paste would insert it. If OpenCode does not accept the attachment, the saved file is attached to the prompt by path instead.
 
 ## Install
 

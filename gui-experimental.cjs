@@ -7,8 +7,10 @@
  * them, then takes one of two routes:
  *
  *   project file   In an open session on a local server: the main process writes the text to
- *                  `<project>/<dir>/YYYYMMDD-HHmmss.txt` and the window attaches that file
- *                  with `composer.attach`.
+ *                  `<project>/<dir>/YYYYMMDD-HHmmss.txt`, then the window hands the same text
+ *                  back to the app as a file paste so the conversation shows the attachment.
+ *                  If the app does not take that file, the window attaches the saved path with
+ *                  `composer.attach` instead, so the project stays the one place storing it.
  *
  *   attachment     Everywhere the plugin interface gives no composer or no local directory
  *                  (a new session that has not been sent yet, Home, a remote server), and
@@ -184,7 +186,7 @@ module.exports.default = Plugin.define({
         // False in shell mode and in a subagent's session, which has no composer.
         if (!screen.composer.quotable()) return undefined
         if (options.mode === "project" && session.directory && isLocalServer(session.server))
-          return { route: "project", composer: screen.composer, directory: session.directory }
+          return { route: "project", composer: screen.composer, directory: session.directory, element }
         return element ? { route: "attachment", element } : undefined
       }
 
@@ -196,10 +198,10 @@ module.exports.default = Plugin.define({
 
     // Wraps the text in a .txt File and pastes that instead. Returns the file's name, or
     // undefined, having changed nothing, when the app did not take it.
-    const pasteAsFile = (element, text) => {
+    const pasteAsFile = (element, text, name = `paste-${stamp(new Date())}.txt`) => {
       if (typeof File !== "function" || typeof DataTransfer !== "function" || typeof ClipboardEvent !== "function")
         return undefined
-      const name = `paste-${stamp(new Date())}.txt`
+      if (!element || typeof element.dispatchEvent !== "function") return undefined
       const data = new DataTransfer()
       data.items.add(new File([text], name, { type: "text/plain" }))
       const synthetic = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true })
@@ -253,13 +255,26 @@ module.exports.default = Plugin.define({
       event.stopImmediatePropagation()
 
       const composer = action.composer
+      const element = action.element
       const lines = text.split("\n").length
       const preview = text.length > options.previewChars ? `${text.slice(0, options.previewChars)}…` : text
 
       main
         .save({ directory: action.directory, text })
         .then((saved) => {
-          composer.attach({ type: "file", path: saved.path, preview })
+          // The conversation draws an attachment card only for a file the app took itself; a
+          // path the plugin attaches stays a composer tag. Hand the saved text back as a file
+          // paste, so the archive and the attachment the log shows are the same paste.
+          const name = saved.path.slice(saved.path.lastIndexOf("/") + 1)
+          let taken
+          try {
+            taken = pasteAsFile(element, text, name)
+          } catch (err) {
+            console.error("[paste-to-file] could not paste the saved file, attaching it instead:", err)
+          }
+          // Nothing to paste into, or the app declined the file: the composer tag still carries
+          // the path to the model, and the project keeps the only copy.
+          if (!taken) composer.attach({ type: "file", path: saved.path, preview })
           if (!options.toast) return
           ctx.toast.show({
             title: ctx.t("saved.title", { path: saved.path }),
